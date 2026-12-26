@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
@@ -18,15 +19,26 @@ from .measurements_parser import parse_lumes_csv
 from .station import Station
 from .stations_parser import parse_station_geojson
 
+LOGGER = logging.getLogger(__name__)
+
 
 def _fetch_payload(url: str) -> bytes:
     """Fetch one payload from the configured source URL."""
 
-    try:
-        with urlopen(url, timeout=HTTP_TIMEOUT_SECONDS) as response:
-            return response.read()
-    except (HTTPError, URLError, TimeoutError) as err:
-        raise FlowFetchError("cannot_connect", {"url": url}) from err
+    retried = False
+    while True:
+        try:
+            with urlopen(url, timeout=HTTP_TIMEOUT_SECONDS) as response:
+                return response.read()
+        except HTTPError as err:
+            err.close()
+            if not retried and 500 <= err.code < 600:
+                retried = True
+                continue
+            LOGGER.warning("HTTP error fetching %s: %s %s", url, err.code, err.reason)
+            raise FlowFetchError("cannot_connect", {"url": url}) from err
+        except (URLError, TimeoutError) as err:
+            raise FlowFetchError("cannot_connect", {"url": url}) from err
 
 
 async def async_fetch_stations(hass: HomeAssistant) -> dict[str, Station]:

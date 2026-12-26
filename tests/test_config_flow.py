@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 import sys
 import unittest
+from io import BytesIO
 from types import MappingProxyType, ModuleType
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 from homeassistant_stubs import (
     install_homeassistant_stubs,
@@ -774,6 +775,51 @@ class OptionsFlowTest(unittest.TestCase):
 
         self.assertEqual("cannot_connect", err.exception.reason)
         self.assertEqual({"url": "https://example.test"}, err.exception.placeholders)
+
+    def test_fetch_payload_retries_server_error_and_returns_response(self) -> None:
+        url = "https://example.test"
+        server_error = HTTPError(url, 500, "Server error", None, None)
+
+        with patch.object(
+            fetch_module, "urlopen", side_effect=[server_error, BytesIO(b"data")]
+        ) as urlopen_mock:
+            result = fetch_module._fetch_payload(url)
+
+        self.assertEqual(b"data", result)
+        self.assertEqual(2, urlopen_mock.call_count)
+
+    def test_fetch_payload_stops_after_second_server_error(self) -> None:
+        url = "https://example.test"
+        first_error = HTTPError(url, 500, "Server error", None, None)
+        second_error = HTTPError(url, 503, "Unavailable", None, None)
+
+        with (
+            patch.object(
+                fetch_module, "urlopen", side_effect=[first_error, second_error]
+            ) as urlopen_mock,
+            self.assertLogs(fetch_module.LOGGER.name, level="WARNING") as logs,
+            self.assertRaises(exceptions_module.FlowFetchError) as err,
+        ):
+            fetch_module._fetch_payload(url)
+
+        self.assertEqual(2, urlopen_mock.call_count)
+        self.assertEqual("cannot_connect", err.exception.reason)
+        self.assertIs(err.exception.__cause__, second_error)
+        self.assertIn("503 Unavailable", logs.output[0])
+
+    def test_fetch_payload_does_not_retry_client_error(self) -> None:
+        url = "https://example.test"
+        client_error = HTTPError(url, 404, "Not found", None, None)
+
+        with (
+            patch.object(fetch_module, "urlopen", side_effect=client_error) as mock,
+            self.assertRaises(exceptions_module.FlowFetchError) as err,
+        ):
+            fetch_module._fetch_payload(url)
+
+        self.assertEqual(1, mock.call_count)
+        self.assertEqual("cannot_connect", err.exception.reason)
+        self.assertIs(err.exception.__cause__, client_error)
 
     def test_fetch_measurements_invalid_response_includes_url(self) -> None:
         with (
