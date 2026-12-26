@@ -139,7 +139,7 @@ class MeasurementSensor(CoordinatorEntity[IntegrationCoordinator], SensorEntity)
         }
         if station.station_url:
             device_info["configuration_url"] = station.station_url
-        return device_info
+        return DeviceInfo(**device_info)
 
     @staticmethod
     def _station_state_attributes(station: Station) -> dict[str, Any]:

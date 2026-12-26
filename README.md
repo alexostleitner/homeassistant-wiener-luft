@@ -1,6 +1,5 @@
 # Wiener Luft
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange?style=flat)](https://www.hacs.xyz/)
 [![Home Assistant 2026.3+](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2?style=flat)](https://www.home-assistant.io/)
 
 Wiener Luft is a community-maintained Home Assistant integration that imports public air-quality and weather measurements from the Vienna Air Quality Monitoring Network (Wiener Luftmessnetz) using open government data published by the City of Vienna (MA 22).
@@ -25,26 +24,45 @@ If the data source starts publishing a new monitoring station or a new measureme
 
 Air-quality sensors use the shortest averaging interval available in the source data for each pollutant. This is usually a 30-minute average, but longer averages are used when no shorter average is available.
 
-## Installation
-
-Home Assistant includes a curated catalog of official integrations. Community-maintained integrations such as Wiener Luft are installed separately, usually through [HACS](https://www.hacs.xyz/). Manual installation is also possible.
-
-### Requirements
+## Requirements
 
 Wiener Luft requires Home Assistant 2026.3 or newer.
 
-### HACS (recommended)
+<!-- ha-marketplace:exclude-start -->
 
-[HACS](https://www.hacs.xyz/) is the recommended installation method for community-maintained Home Assistant integrations. If HACS is not installed yet, follow the [HACS installation guide](https://www.hacs.xyz/docs/use/) first.
+## Installation
 
-1. Add `https://github.com/alexostleitner/homeassistant-wiener-luft` as a HACS custom repository of type `Integration`.
-2. Install `Wiener Luft` from HACS.
-3. Restart Home Assistant.
-4. Go to `Settings` -> `Devices & services` and add `Wiener Luft`.
+Open the repository in HACS or the Marketplace using this link, or follow the steps for your Home Assistant version below:
+
+[![Open your Home Assistant instance and open this repository in HACS or the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=alexostleitner&repository=homeassistant-wiener-luft&category=integration)
+
+### Marketplace (Home Assistant 2026.11 and newer)
+
+1. Open `Settings` -> `Marketplace`.
+2. Search for and install `Wiener Luft`.
+
+On a first installation, Wiener Luft can be added without restarting Home Assistant. Updates to a loaded integration require a restart.
+
+### HACS (Home Assistant 2026.3 to 2026.10)
+
+If HACS is not installed yet, follow the [HACS installation guide](https://www.hacs.xyz/docs/use/) first.
+
+1. Search for and install `Wiener Luft` in HACS.
+2. Restart Home Assistant.
 
 ### Manual installation
 
-Copy the `wiener_luft` folder from `custom_components` into the `custom_components` directory of your Home Assistant installation. Restart Home Assistant, then go to `Settings` -> `Devices & services` and add `Wiener Luft`.
+Download the source code from a [GitHub release](https://github.com/alexostleitner/homeassistant-wiener-luft/releases) and copy its `custom_components/wiener_luft` folder to `config/custom_components/wiener_luft` in your Home Assistant installation. Restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+Go to `Settings` -> `Devices & services` and add `Wiener Luft`.
+
+Alternatively, after installing Wiener Luft, use this link to start its setup:
+
+[![Open your Home Assistant instance and start setting up Wiener Luft.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=wiener_luft)
 
 No `configuration.yaml` entry is required.
 

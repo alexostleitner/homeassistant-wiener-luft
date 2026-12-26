@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import UTC, datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from homeassistant_stubs import (
     install_homeassistant_stubs,
@@ -113,6 +113,27 @@ class MeasurementSensorTest(unittest.TestCase):
             },
             sensor._attr_device_info,
         )
+
+    def test_device_info_supports_dataclass_without_optional_url(self) -> None:
+        station = make_station(station_url=None)
+        constructor = Mock()
+
+        with patch(
+            "custom_components.wiener_luft.sensor_entity.DeviceInfo", constructor
+        ):
+            sensor = MeasurementSensor(
+                make_coordinator(make_data({}, station=station)),
+                station,
+                "WR",
+                MEASUREMENT_SPECS["WR"],
+            )
+
+        constructor.assert_called_once_with(
+            identifiers={("wiener_luft", "STA1")},
+            name="Station 1",
+            manufacturer="Wiener Luft",
+        )
+        self.assertIs(sensor._attr_device_info, constructor.return_value)
 
     def test_sensor_is_unavailable_when_coordinator_update_fails(self) -> None:
         station = make_station()

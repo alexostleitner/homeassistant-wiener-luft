@@ -16,6 +16,7 @@ from .const import (
     NAME,
     SOURCE_SNAPSHOT,
     STALE_AFTER,
+    STATION_RETRY_INTERVAL,
     STATION_SNAPSHOT,
     STATION_UPDATE_INTERVAL,
 )
@@ -49,6 +50,7 @@ class IntegrationCoordinator(DataUpdateCoordinator[IntegrationData]):
         )
         self._cached_stations: dict[str, Station] = {}
         self._stations_last_refresh_attempt: datetime | None = None
+        self._stations_refresh_interval = STATION_UPDATE_INTERVAL
 
     async def _async_setup(self) -> None:
         """Load station metadata before the first measurement update."""
@@ -61,13 +63,14 @@ class IntegrationCoordinator(DataUpdateCoordinator[IntegrationData]):
         await self.async_refresh_stations(force=True)
 
     async def async_refresh_stations(self, force: bool = False) -> bool:
-        """Refresh station metadata at most once per day."""
+        """Refresh station metadata, retrying failures sooner."""
 
         now = dt_util.utcnow()
         if (
             not force
             and self._stations_last_refresh_attempt is not None
-            and now - self._stations_last_refresh_attempt < STATION_UPDATE_INTERVAL
+            and now - self._stations_last_refresh_attempt
+            < self._stations_refresh_interval
         ):
             return False
 
@@ -75,7 +78,10 @@ class IntegrationCoordinator(DataUpdateCoordinator[IntegrationData]):
         try:
             self._cached_stations = await async_fetch_stations(self.hass)
         except FlowFetchError as err:
+            self._stations_refresh_interval = STATION_RETRY_INTERVAL
             if not self._cached_stations:
+                # UpdateFailedUnreachable needs HA 2026.12 and distinct connection
+                # errors; retain UpdateFailed for older versions and other errors.
                 raise UpdateFailed(
                     translation_domain=DOMAIN,
                     translation_key=f"stations_{err.reason}",
@@ -86,6 +92,7 @@ class IntegrationCoordinator(DataUpdateCoordinator[IntegrationData]):
             )
             return False
 
+        self._stations_refresh_interval = STATION_UPDATE_INTERVAL
         if self.config_entry is not None:
             data = dict(self.config_entry.data)
             snapshot = build_station_snapshot(self._cached_stations)

@@ -131,6 +131,45 @@ class IntegrationCoordinatorTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(refreshed)
         self.assertEqual(stations, coordinator._cached_stations)
 
+    async def test_refresh_stations_retries_failure_then_returns_to_daily_interval(
+        self,
+    ) -> None:
+        coordinator, _async_update_entry = make_coordinator()
+        stations = {"STA1": make_station("STA1", "Alpha")}
+        coordinator._cached_stations = stations
+
+        with (
+            patch.object(
+                coordinator_module,
+                "async_fetch_stations",
+                side_effect=[
+                    fetch_module.FlowFetchError("cannot_connect", {}),
+                    stations,
+                    stations,
+                ],
+            ) as fetch_stations,
+            patch.object(
+                coordinator_module.dt_util,
+                "utcnow",
+                side_effect=[
+                    NOW,
+                    NOW + timedelta(hours=2, minutes=59),
+                    NOW + timedelta(hours=3),
+                    NOW + timedelta(hours=26, minutes=59),
+                    NOW + timedelta(hours=27),
+                ],
+            ),
+            self.assertLogs(coordinator_module.LOGGER.name, level="WARNING"),
+        ):
+            self.assertFalse(await coordinator.async_refresh_stations())
+            self.assertEqual(stations, coordinator._cached_stations)
+            self.assertFalse(await coordinator.async_refresh_stations())
+            self.assertTrue(await coordinator.async_refresh_stations())
+            self.assertFalse(await coordinator.async_refresh_stations())
+            self.assertTrue(await coordinator.async_refresh_stations())
+
+        self.assertEqual(3, fetch_stations.call_count)
+
     async def test_refresh_stations_raises_without_cached_data(self) -> None:
         coordinator, _async_update_entry = make_coordinator()
 

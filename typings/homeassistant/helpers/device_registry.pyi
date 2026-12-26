@@ -1,3 +1,7 @@
-from typing import Any
+from typing import TypedDict
 
-type DeviceInfo = dict[str, Any]
+class DeviceInfo(TypedDict, total=False):
+    identifiers: set[tuple[str, str]]
+    name: str
+    manufacturer: str
+    configuration_url: str
